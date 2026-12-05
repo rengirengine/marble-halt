@@ -1,4 +1,5 @@
 defmodule Halt.Numbers do
+  # x rounded to digits decimal places, or an integer for 0 digits.
   def round_to(x, 0), do: if(negative?(x), do: -scaled(x, 0), else: scaled(x, 0))
 
   def round_to(x, digits) do
@@ -6,6 +7,7 @@ defmodule Halt.Numbers do
     if negative?(x), do: -q, else: q
   end
 
+  # x as a string with a fixed number of decimals, like Python's f"{x:.3f}".
   def fixed(x, digits) do
     q = scaled(x, digits)
     p = Integer.pow(10, digits)
@@ -13,7 +15,8 @@ defmodule Halt.Numbers do
     if(negative?(x), do: "-", else: "") <> "#{div(q, p)}.#{fraction}"
   end
 
-  # The Python version rounded halfway cases to even. Keep the CSS numbers consistent.
+  # Rounds |x| * 10^digits to an integer, half to even, using the exact value
+  # of the float (Float.ratio/1) as Python does.
   defp scaled(x, digits) do
     {num, den} = Float.ratio(abs(x))
     whole = num * Integer.pow(10, digits)
@@ -22,7 +25,8 @@ defmodule Halt.Numbers do
     if 2 * r > den or (2 * r == den and rem(q, 2) == 1), do: q + 1, else: q
   end
 
-  # The formatter needs the sign of -0.0 too.
+  # Reads the sign bit, so that -0.0 counts as negative and keeps its minus
+  # sign, as it does in Python.
   defp negative?(x) do
     <<sign::1, _::bitstring>> = <<x::float>>
     sign == 1
