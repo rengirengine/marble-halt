@@ -1,6 +1,6 @@
 # marble-halt
 
-Twelve marbles move across the background of [my website](https://canarikan.com), and a Game of Life runs behind the headings. Both are CSS animations with stepped timing, and on post pages they decelerate over 2.5 seconds until they stop. CSS has no way to slow a running animation gradually, so the deceleration is written out as separate keyframes, and this script computes those keyframes from the animations defined in `style.css`.
+Twelve marbles move across the background of [my website](https://canarikan.com). Behind the headings, Conway's Game of Life advances one generation at a time. Both are CSS animations with stepped timing that decelerate to a halt over 2.5 seconds on post pages. Because running animations cannot be slowed gradually in CSS, the deceleration is encoded as explicit keyframes. I use this script to compute those keyframes from the animations defined in `style.css`.
 
 ## Usage
 
@@ -8,29 +8,31 @@ Twelve marbles move across the background of [my website](https://canarikan.com)
 elixir halt.exs path/to/style.css > halt.css
 ```
 
-The output replaces the generated part of the "slow stop" section in `style.css`, which runs from `@keyframes marble-1-halt` to the end of the `@media` block after the keyframes. It has to be generated again after any change to a marble's path, duration or delay, or to the timing of the Game of Life. Elixir and its standard library are enough to run it; there are no dependencies.
+Replace the generated part of the "slow stop" section in `style.css` with the contents of `halt.css`. That part begins at `@keyframes marble-1-halt` and ends with the `@media` block that follows the keyframes. Run the script again after you change the paths or timing of the marbles, or the timing of the Game of Life. The script requires only Elixir and its standard library.
 
 ## How the stop is computed
 
-The stop lasts T = 2.5 s on screen, and its speed falls linearly from 1 to 0. After t seconds the animations have therefore advanced by
+Let T denote the duration of the stop in screen time, the time that the reader experiences. During the stop, the playback speed of the animations decreases linearly from full speed to zero. After t seconds of screen time, the animations have advanced by s(t) seconds of animation time, where
 
 ```
 s(t) = t - t^2 / (2T)
 ```
 
-which is T/2 = 1.25 s at the end of the stop. For each animation the script follows its state through those 1.25 s of animation time: a marble's position and spin frame, the generation of the Game of Life and the position of its spaceships. Because the animations are stepped, a state changes only at discrete moments. The script samples the animation time every 0.5 ms, locates each change by bisection and maps it to screen time with the inverse function `t = T - sqrt(T^2 - 2Ts)`. Every change becomes one keyframe, and since the generated animations use `step-end`, the intervals between keyframes grow as the motion slows.
+At the end of the stop, this value reaches half of T, or 1.25 seconds. The state of the animations is traced through those 1.25 seconds of animation time. For the marbles, the state consists of their positions and spin frames. The state of the Game of Life comprises the current generation and the positions of its spaceships.
 
-The stop ends 1 ms of animation time before the state in which every other page starts the animations. Leaving a post therefore continues the motion forward from the frame where it stopped.
+Since the timing is stepped, the state changes only at discrete moments. These moments are located by sampling the animation time at intervals of 0.5 milliseconds and refining the detected changes by bisection. Their screen times are obtained from the inverse function `t = T - sqrt(T^2 - 2Ts)`. One keyframe is generated per change. Under `step-end` timing, the generated animations hold the current state until the next keyframe. The intervals between keyframes lengthen as the motion slows.
 
-Numbers are formatted the same way as in the Python version that produced the CSS originally: rounding is half to even on the exact binary value of each float, and `-0.0` keeps its sign.
+The stop ends one millisecond of animation time before the state in which the animations begin on all other pages. As a result, readers who leave a post see the motion resume on the next page from the frame at which it stopped.
+
+Numbers are formatted in the same way as in the Python script that I originally used to generate the CSS. They are rounded half to even on the basis of their exact binary floating-point values. Negative zero keeps its sign and is printed as `-0.0`.
 
 ## Files
 
 ```
 halt.exs                  entry point and CSS output
-lib/halt/stylesheet.ex    reads the marbles, timings and keyframes from style.css
-lib/halt/motion.ex        animation state over time and the search for changes
-lib/halt/numbers.ex       rounding and formatting that match Python's output
+lib/halt/stylesheet.ex    parsing of the animation definitions in style.css
+lib/halt/motion.ex        animation state over time and detection of state changes
+lib/halt/numbers.ex       rounding and formatting of numbers
 ```
 
-The [blog](https://github.com/rengirengine/blog) repository contains the same program as a single file, `halt.exs`, together with the older Python version, `halt.py`.
+In the [blog](https://github.com/rengirengine/blog) repository, I keep the same program as a single file, `halt.exs`, together with the older Python version, `halt.py`.
